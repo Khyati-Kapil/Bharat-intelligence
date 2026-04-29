@@ -37,5 +37,7 @@ def generate_forensics_report(reconciled_df: pd.DataFrame, output_dir: str):
 
 
 if __name__ == "__main__":
-    df = pd.read_csv("../data/reconciled_output.csv")
-    generate_forensics_report(df, "../data")
+    base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    data_dir = os.path.join(base_dir, "data")
+    df = pd.read_csv(os.path.join(data_dir, "reconciled_output.csv"))
+    generate_forensics_report(df, data_dir)

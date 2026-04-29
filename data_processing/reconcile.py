@@ -107,4 +107,6 @@ def run_pipeline(data_dir: str, output_dir: str) -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    run_pipeline("../data", "../data")
+    base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    data_dir = os.path.join(base_dir, "data")
+    run_pipeline(data_dir, data_dir)

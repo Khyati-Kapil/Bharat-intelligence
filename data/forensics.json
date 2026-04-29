@@ -1,17 +1,514 @@
 {
   "summary": {
-    "total_owed_paise": 108134275,
-    "total_overpaid_paise": 4186293,
-    "total_affected_workers": 99,
-    "total_discrepancies": 453
+    "total_owed_paise": 179645620,
+    "total_overpaid_paise": 71458593,
+    "discrepancy_count": 2310,
+    "total_affected_workers": 100
   },
+  "workers_owed": [
+    {
+      "worker_id": "W0001",
+      "worker_name": "Ramesh Kumar",
+      "owed_paise": 537000
+    },
+    {
+      "worker_id": "W0002",
+      "worker_name": "Ramesh Kumar",
+      "owed_paise": 1088000
+    },
+    {
+      "worker_id": "W0003",
+      "worker_name": "Ramesh Pandey",
+      "owed_paise": 1810500
+    },
+    {
+      "worker_id": "W0004",
+      "worker_name": "Shanti Patel",
+      "owed_paise": 770000
+    },
+    {
+      "worker_id": "W0005",
+      "worker_name": "Dinesh Singh",
+      "owed_paise": 2026487
+    },
+    {
+      "worker_id": "W0006",
+      "worker_name": "Sita Yadav",
+      "owed_paise": 478000
+    },
+    {
+      "worker_id": "W0007",
+      "worker_name": "Rakesh Tiwari",
+      "owed_paise": 2425500
+    },
+    {
+      "worker_id": "W0008",
+      "worker_name": "Ajay Verma",
+      "owed_paise": 2902500
+    },
+    {
+      "worker_id": "W0009",
+      "worker_name": "Hitesh Reddy",
+      "owed_paise": 2193000
+    },
+    {
+      "worker_id": "W0010",
+      "worker_name": "Ajay Reddy",
+      "owed_paise": 2595000
+    },
+    {
+      "worker_id": "W0011",
+      "worker_name": "Geeta Reddy",
+      "owed_paise": 731500
+    },
+    {
+      "worker_id": "W0012",
+      "worker_name": "Asha Kumar",
+      "owed_paise": 1732500
+    },
+    {
+      "worker_id": "W0013",
+      "worker_name": "Mukesh Rao",
+      "owed_paise": 507250
+    },
+    {
+      "worker_id": "W0014",
+      "worker_name": "Anita Shah",
+      "owed_paise": 2205000
+    },
+    {
+      "worker_id": "W0015",
+      "worker_name": "Lalita Iyer",
+      "owed_paise": 405297
+    },
+    {
+      "worker_id": "W0016",
+      "worker_name": "Kavita Naidu",
+      "owed_paise": 716000
+    },
+    {
+      "worker_id": "W0017",
+      "worker_name": "Vijay Bai",
+      "owed_paise": 225000
+    },
+    {
+      "worker_id": "W0018",
+      "worker_name": "Vijay Pandey",
+      "owed_paise": 2474000
+    },
+    {
+      "worker_id": "W0019",
+      "worker_name": "Sarita Pandey",
+      "owed_paise": 2915500
+    },
+    {
+      "worker_id": "W0020",
+      "worker_name": "Ajay Shah",
+      "owed_paise": 930000
+    },
+    {
+      "worker_id": "W0021",
+      "worker_name": "Rakesh Iyer",
+      "owed_paise": 2464000
+    },
+    {
+      "worker_id": "W0022",
+      "worker_name": "Vikas Sharma",
+      "owed_paise": 1739135
+    },
+    {
+      "worker_id": "W0023",
+      "worker_name": "Amit Tiwari",
+      "owed_paise": 2539500
+    },
+    {
+      "worker_id": "W0024",
+      "worker_name": "Renu Patel",
+      "owed_paise": 1216000
+    },
+    {
+      "worker_id": "W0025",
+      "worker_name": "Asha Kumar",
+      "owed_paise": 1609060
+    },
+    {
+      "worker_id": "W0026",
+      "worker_name": "Sumit Mishra",
+      "owed_paise": 472848
+    },
+    {
+      "worker_id": "W0027",
+      "worker_name": "Geeta Pandey",
+      "owed_paise": 1486091
+    },
+    {
+      "worker_id": "W0028",
+      "worker_name": "Jignesh Bai",
+      "owed_paise": 704000
+    },
+    {
+      "worker_id": "W0029",
+      "worker_name": "Vinod Nair",
+      "owed_paise": 3062243
+    },
+    {
+      "worker_id": "W0030",
+      "worker_name": "Ganesh Devi",
+      "owed_paise": 86000
+    },
+    {
+      "worker_id": "W0031",
+      "worker_name": "Sumit Patel",
+      "owed_paise": 3074850
+    },
+    {
+      "worker_id": "W0032",
+      "worker_name": "Geeta Singh",
+      "owed_paise": 336000
+    },
+    {
+      "worker_id": "W0033",
+      "worker_name": "Mahesh Bai",
+      "owed_paise": 1552000
+    },
+    {
+      "worker_id": "W0034",
+      "worker_name": "Reena Reddy",
+      "owed_paise": 1330000
+    },
+    {
+      "worker_id": "W0035",
+      "worker_name": "Sunita Nair",
+      "owed_paise": 1333000
+    },
+    {
+      "worker_id": "W0036",
+      "worker_name": "Kavita Reddy",
+      "owed_paise": 510750
+    },
+    {
+      "worker_id": "W0037",
+      "worker_name": "Jignesh Kumar",
+      "owed_paise": 1290000
+    },
+    {
+      "worker_id": "W0038",
+      "worker_name": "Jignesh Kumar",
+      "owed_paise": 968210
+    },
+    {
+      "worker_id": "W0039",
+      "worker_name": "Ajay Reddy",
+      "owed_paise": 3407250
+    },
+    {
+      "worker_id": "W0040",
+      "worker_name": "Sanjay Patel",
+      "owed_paise": 2319198
+    },
+    {
+      "worker_id": "W0041",
+      "worker_name": "Usha Yadav",
+      "owed_paise": 2072000
+    },
+    {
+      "worker_id": "W0042",
+      "worker_name": "Rakesh Mishra",
+      "owed_paise": 1837500
+    },
+    {
+      "worker_id": "W0043",
+      "worker_name": "Vinod Naidu",
+      "owed_paise": 2623000
+    },
+    {
+      "worker_id": "W0044",
+      "worker_name": "Vikas Pandey",
+      "owed_paise": 1000000
+    },
+    {
+      "worker_id": "W0045",
+      "worker_name": "Ajay Pandey",
+      "owed_paise": 1004000
+    },
+    {
+      "worker_id": "W0046",
+      "worker_name": "Mukesh Rao",
+      "owed_paise": 1346500
+    },
+    {
+      "worker_id": "W0047",
+      "worker_name": "Sarita Verma",
+      "owed_paise": 1283500
+    },
+    {
+      "worker_id": "W0048",
+      "worker_name": "Ganesh Iyer",
+      "owed_paise": 785000
+    },
+    {
+      "worker_id": "W0049",
+      "worker_name": "Shanti Sharma",
+      "owed_paise": 1657500
+    },
+    {
+      "worker_id": "W0050",
+      "worker_name": "Ganesh Bai",
+      "owed_paise": 2012565
+    },
+    {
+      "worker_id": "W0051",
+      "worker_name": "Vimala Patel",
+      "owed_paise": 2128500
+    },
+    {
+      "worker_id": "W0052",
+      "worker_name": "Amit Pandey",
+      "owed_paise": 1674750
+    },
+    {
+      "worker_id": "W0053",
+      "worker_name": "Mukesh Tiwari",
+      "owed_paise": 2073000
+    },
+    {
+      "worker_id": "W0054",
+      "worker_name": "Sarita Shah",
+      "owed_paise": 1050000
+    },
+    {
+      "worker_id": "W0055",
+      "worker_name": "Reena Patel",
+      "owed_paise": 2752000
+    },
+    {
+      "worker_id": "W0056",
+      "worker_name": "Asha Nair",
+      "owed_paise": 23034381
+    },
+    {
+      "worker_id": "W0057",
+      "worker_name": "Rakesh Naidu",
+      "owed_paise": 2298135
+    },
+    {
+      "worker_id": "W0058",
+      "worker_name": "Rakesh Patel",
+      "owed_paise": 1617000
+    },
+    {
+      "worker_id": "W0059",
+      "worker_name": "Mukesh Tiwari",
+      "owed_paise": 2021000
+    },
+    {
+      "worker_id": "W0060",
+      "worker_name": "Vimala Bai",
+      "owed_paise": 2125500
+    },
+    {
+      "worker_id": "W0061",
+      "worker_name": "Lakshmi Yadav",
+      "owed_paise": 1540000
+    },
+    {
+      "worker_id": "W0062",
+      "worker_name": "Ajay Yadav",
+      "owed_paise": 1755000
+    },
+    {
+      "worker_id": "W0063",
+      "worker_name": "Priya Shah",
+      "owed_paise": 1806000
+    },
+    {
+      "worker_id": "W0064",
+      "worker_name": "Mahesh Bai",
+      "owed_paise": 994000
+    },
+    {
+      "worker_id": "W0065",
+      "worker_name": "Sunita Rao",
+      "owed_paise": 537500
+    },
+    {
+      "worker_id": "W0066",
+      "worker_name": "Ganesh Pandey",
+      "owed_paise": 1010500
+    },
+    {
+      "worker_id": "W0067",
+      "worker_name": "Vikas Reddy",
+      "owed_paise": 882000
+    },
+    {
+      "worker_id": "W0068",
+      "worker_name": "Rakesh Mishra",
+      "owed_paise": 465200
+    },
+    {
+      "worker_id": "W0069",
+      "worker_name": "Lakshmi Kumar",
+      "owed_paise": 1876000
+    },
+    {
+      "worker_id": "W0070",
+      "worker_name": "Vinod Rao",
+      "owed_paise": 1683000
+    },
+    {
+      "worker_id": "W0071",
+      "worker_name": "Vinod Gupta",
+      "owed_paise": 938000
+    },
+    {
+      "worker_id": "W0072",
+      "worker_name": "Sumit Naidu",
+      "owed_paise": 3222000
+    },
+    {
+      "worker_id": "W0073",
+      "worker_name": "Pooja Devi",
+      "owed_paise": 2046000
+    },
+    {
+      "worker_id": "W0074",
+      "worker_name": "Ajay Kumar",
+      "owed_paise": 1632000
+    },
+    {
+      "worker_id": "W0075",
+      "worker_name": "Usha Devi",
+      "owed_paise": 1963500
+    },
+    {
+      "worker_id": "W0076",
+      "worker_name": "Ganesh Kumari",
+      "owed_paise": 2523000
+    },
+    {
+      "worker_id": "W0077",
+      "worker_name": "Vinod Iyer",
+      "owed_paise": 2168500
+    },
+    {
+      "worker_id": "W0078",
+      "worker_name": "Geeta Kumari",
+      "owed_paise": 1232000
+    },
+    {
+      "worker_id": "W0079",
+      "worker_name": "Geeta Kumari",
+      "owed_paise": 1204000
+    },
+    {
+      "worker_id": "W0080",
+      "worker_name": "Vikas Patel",
+      "owed_paise": 966000
+    },
+    {
+      "worker_id": "W0081",
+      "worker_name": "Geeta Verma",
+      "owed_paise": 838500
+    },
+    {
+      "worker_id": "W0082",
+      "worker_name": "Sunita Mishra",
+      "owed_paise": 1328000
+    },
+    {
+      "worker_id": "W0083",
+      "worker_name": "Naresh Kumari",
+      "owed_paise": 1173620
+    },
+    {
+      "worker_id": "W0084",
+      "worker_name": "Mohit Patel",
+      "owed_paise": 1218000
+    },
+    {
+      "worker_id": "W0085",
+      "worker_name": "Dinesh Kumari",
+      "owed_paise": 816000
+    },
+    {
+      "worker_id": "W0086",
+      "worker_name": "Hitesh Devi",
+      "owed_paise": 1634000
+    },
+    {
+      "worker_id": "W0087",
+      "worker_name": "Mohit Mishra",
+      "owed_paise": 1268500
+    },
+    {
+      "worker_id": "W0088",
+      "worker_name": "Naresh Kumari",
+      "owed_paise": 1875500
+    },
+    {
+      "worker_id": "W0089",
+      "worker_name": "Lakshmi Mishra",
+      "owed_paise": 551000
+    },
+    {
+      "worker_id": "W0090",
+      "worker_name": "Sunita Sharma",
+      "owed_paise": 2070000
+    },
+    {
+      "worker_id": "W0091",
+      "worker_name": "Vinod Reddy",
+      "owed_paise": 719000
+    },
+    {
+      "worker_id": "W0092",
+      "worker_name": "Asha Shah",
+      "owed_paise": 2207500
+    },
+    {
+      "worker_id": "W0093",
+      "worker_name": "Jignesh Yadav",
+      "owed_paise": 2730500
+    },
+    {
+      "worker_id": "W0094",
+      "worker_name": "Vijay Sharma",
+      "owed_paise": 1548000
+    },
+    {
+      "worker_id": "W0095",
+      "worker_name": "Amit Bai",
+      "owed_paise": 1962000
+    },
+    {
+      "worker_id": "W0096",
+      "worker_name": "Mohit Verma",
+      "owed_paise": 812000
+    },
+    {
+      "worker_id": "W0097",
+      "worker_name": "Meena Nair",
+      "owed_paise": 2652000
+    },
+    {
+      "worker_id": "W0098",
+      "worker_name": "Mohit Sharma",
+      "owed_paise": 2691000
+    },
+    {
+      "worker_id": "W0099",
+      "worker_name": "Reena Gupta",
+      "owed_paise": 963300
+    },
+    {
+      "worker_id": "W0100",
+      "worker_name": "Ankit Bai",
+      "owed_paise": 2579000
+    }
+  ],
   "root_causes": {
-    "OVERPAID": 10,
-    "UNDERPAID": 383,
-    "AMBIGUOUS_WAGE_RATE": 61
-  },
-  "confidence": {},
-  "recommendations": [
-    "Wage Rates: Ensure no overlapping dates and complete coverage in wage_rates.csv."
-  ]
+    "AMBIGUOUS_WAGE_RATE": 61,
+    "NO_MATCHING_PAYMENT": 380
+  }
 }
