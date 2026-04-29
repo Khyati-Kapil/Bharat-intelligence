@@ -1,0 +1,17 @@
+{
+  "summary": {
+    "total_owed_paise": 108134275,
+    "total_overpaid_paise": 4186293,
+    "total_affected_workers": 99,
+    "total_discrepancies": 453
+  },
+  "root_causes": {
+    "OVERPAID": 10,
+    "UNDERPAID": 383,
+    "AMBIGUOUS_WAGE_RATE": 61
+  },
+  "confidence": {},
+  "recommendations": [
+    "Wage Rates: Ensure no overlapping dates and complete coverage in wage_rates.csv."
+  ]
+}

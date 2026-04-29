@@ -1,6 +1,6 @@
 import pandas as pd
 from thefuzz import process, fuzz
-from .cleaner import clean_phone, clean_name
+from cleaner import clean_phone, clean_name
 
 class IdentityResolver:
     def __init__(self, workers_df):

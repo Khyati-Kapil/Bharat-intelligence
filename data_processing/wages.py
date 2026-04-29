@@ -1,5 +1,5 @@
 import pandas as pd
-from .cleaner import standardize_date
+from cleaner import standardize_date
 
 class WageCalculator:
     def __init__(self, wages_df):

@@ -17,10 +17,15 @@ def clean_name(name_str):
     # Lowercase and strip extra whitespace
     return " ".join(str(name_str).lower().split())
 
-def standardize_timestamp(ts_series):
-    # Convert series to datetime, handling UTC and converting to Asia/Kolkata
-    dt = pd.to_datetime(ts_series, utc=True)
-    return dt.dt.tz_convert('Asia/Kolkata')
+def standardize_timestamp(ts):
+    # Convert scalar to datetime, handling UTC and converting to Asia/Kolkata
+    dt = pd.to_datetime(ts, utc=True)
+    if hasattr(dt, 'dt'):
+        return dt.dt.tz_convert('Asia/Kolkata')
+    return dt.tz_convert('Asia/Kolkata')
 
-def standardize_date(date_series):
-    return pd.to_datetime(date_series).dt.date
+def standardize_date(date_val):
+    dt = pd.to_datetime(date_val)
+    if hasattr(dt, 'dt'):
+        return dt.dt.date
+    return dt.date()
