@@ -1,134 +1,110 @@
-import pandas as pd
-import json
 import os
-from cleaner import standardize_timestamp, standardize_date
+from typing import Dict, List
+
+import pandas as pd
+
+from cleaner import parse_timestamp, to_date
 from identity import IdentityResolver
 from wages import WageCalculator
 
-def run_pipeline(data_dir, output_dir):
-    # Load data
-    workers_df = pd.read_csv(os.path.join(data_dir, 'workers.csv'))
-    logs_df = pd.read_csv(os.path.join(data_dir, 'supervisor_logs.csv'))
-    transfers_df = pd.read_csv(os.path.join(data_dir, 'bank_transfers.csv'))
-    wages_df = pd.read_csv(os.path.join(data_dir, 'wage_rates.csv'))
 
-    identity_resolver = IdentityResolver(workers_df)
-    wage_calculator = WageCalculator(wages_df)
+def _append_reason(reasons: List[str], reason: str):
+    if reason and reason not in reasons:
+        reasons.append(reason)
 
-    reconciled_rows = []
-    
-    # Track which transfers have been used
-    used_transfers = set()
-    transfers_df['transfer_date'] = standardize_timestamp(transfers_df['transfer_timestamp']).dt.date
-    
-    # Process each log entry (shift)
-    for idx, log in logs_df.iterrows():
-        needs_review = False
-        reasons = []
-        
-        # 1. Resolve Identity
-        worker_id, id_reason = identity_resolver.resolve(log['worker_phone'], log['worker_name'])
+
+def run_pipeline(data_dir: str, output_dir: str) -> pd.DataFrame:
+    workers = pd.read_csv(os.path.join(data_dir, "workers.csv"))
+    logs = pd.read_csv(os.path.join(data_dir, "supervisor_logs.csv"))
+    transfers = pd.read_csv(os.path.join(data_dir, "bank_transfers.csv"))
+    wages = pd.read_csv(os.path.join(data_dir, "wage_rates.csv"))
+
+    resolver = IdentityResolver(workers)
+    wage_calc = WageCalculator(wages)
+
+    transfer_rows = []
+    for _, t in transfers.iterrows():
+        ts, has_tz = parse_timestamp(t.get("transfer_timestamp"))
+        idr = resolver.resolve(t.get("worker_phone"), t.get("worker_name"))
+        transfer_rows.append(
+            {
+                "utr": t["utr"],
+                "worker_id": idr.worker_id,
+                "amount_paise": int(t["amount_paise"]),
+                "transfer_ts": ts,
+                "transfer_date": ts.date() if pd.notna(ts) else None,
+                "has_tz": has_tz,
+                "used": False,
+            }
+        )
+    tr = pd.DataFrame(transfer_rows)
+
+    rows: List[Dict] = []
+    for _, log in logs.iterrows():
+        reasons: List[str] = []
+        confidence = "high"
+
+        entered_at, has_tz = parse_timestamp(log.get("entered_at"))
+        shift_date = to_date(log.get("work_date"))
+        if shift_date is None or pd.isna(log.get("hours")):
+            _append_reason(reasons, "MISSING_SHIFT_DATA")
+        if entered_at is pd.NaT or not has_tz:
+            _append_reason(reasons, "TIMEZONE_INCONSISTENCY")
+
+        identity = resolver.resolve(log.get("worker_phone"), log.get("worker_name"))
+        worker_id = identity.worker_id
+        confidence = identity.confidence
         if not worker_id:
-            needs_review = True
-            reasons.append(id_reason)
-            
-        worker_record = workers_df[workers_df['worker_id'] == worker_id].iloc[0] if worker_id else None
-        
-        # 2. Reconstruct Shift
-        shift_date = standardize_date(log['work_date'])
-        hours = float(log['hours'])
-        
-        # 3. Calculate Expected Pay
+            _append_reason(reasons, identity.reason)
+
+        worker_name = log.get("worker_name")
         expected_pay = 0
-        if worker_record is not None:
-            rate_paise, wage_error = wage_calculator.get_rate(
-                worker_record['role'], 
-                worker_record['state'], 
-                worker_record['seniority'], 
-                shift_date
-            )
-            if wage_error:
-                needs_review = True
-                reasons.append(wage_error)
+        hours = float(log.get("hours") or 0)
+
+        if worker_id:
+            w = workers[workers["worker_id"] == worker_id].iloc[0]
+            worker_name = w["name"]
+            wage = wage_calc.get_rate(w["role"], w["state"], w["seniority"], shift_date)
+            if wage.reason:
+                _append_reason(reasons, wage.reason)
             else:
-                expected_pay = int(hours * rate_paise)
-                
-        # 4. Match Actual Pay (Heuristic: match by date and worker_id)
+                expected_pay = int(round(hours * wage.rate_paise))
+
         actual_pay = 0
-        if worker_record is not None:
-            # Find transfers for this worker on this date or roughly matching amount
-            # For simplicity, we just look for any unused transfer for this resolved worker
-            # Note: we need to resolve identity for transfers first! Let's do that for the whole dataframe
-            pass
+        if worker_id:
+            candidates = tr[(tr["worker_id"] == worker_id) & (~tr["used"])].sort_values("transfer_ts")
+            if not candidates.empty and expected_pay > 0:
+                idx = candidates.index[0]
+                actual_pay = int(candidates.loc[idx, "amount_paise"])
+                tr.at[idx, "used"] = True
+            else:
+                _append_reason(reasons, "NO_MATCHING_PAYMENT")
 
-        reconciled_rows.append({
-            'log_id': log['log_id'],
-            'worker_id': worker_id,
-            'worker_name': worker_record['name'] if worker_record is not None else log['worker_name'],
-            'shift_start': str(shift_date),
-            'shift_end': str(shift_date),
-            'hours_worked': hours,
-            'expected_pay': expected_pay,
-            'actual_pay': 0, # Will update in a second pass
-            'difference': 0,
-            'needs_manual_review': needs_review,
-            'review_reason': ", ".join(reasons) if reasons else ""
-        })
+        diff = expected_pay - actual_pay
+        if diff != 0:
+            confidence = "medium" if confidence == "high" else confidence
 
-    reconciled_df = pd.DataFrame(reconciled_rows)
-    
-    # Resolve identities for transfers
-    transfers_resolved = []
-    for idx, t in transfers_df.iterrows():
-        t_w_id, t_reason = identity_resolver.resolve(t['worker_phone'], t['worker_name'])
-        transfers_resolved.append({
-            'utr': t['utr'],
-            'worker_id': t_w_id,
-            'amount_paise': t['amount_paise'],
-            'transfer_date': t['transfer_date'],
-            'reason': t_reason
-        })
-    tr_df = pd.DataFrame(transfers_resolved)
+        rows.append(
+            {
+                "worker_id": worker_id,
+                "worker_name": worker_name,
+                "shift_start": str(shift_date),
+                "shift_end": str(shift_date),
+                "hours_worked": hours,
+                "expected_pay": int(expected_pay),
+                "actual_pay": int(actual_pay),
+                "difference": int(diff),
+                "needs_manual_review": bool(reasons or diff != 0),
+                "review_reason": ",".join(reasons),
+                "confidence_level": confidence,
+            }
+        )
 
-    # Distribute actual pay to reconciled rows
-    for w_id in reconciled_df['worker_id'].dropna().unique():
-        w_shifts = reconciled_df[reconciled_df['worker_id'] == w_id].sort_values('shift_start')
-        w_transfers = tr_df[tr_df['worker_id'] == w_id]
-        
-        # Simple allocation: sum actual pay, sum expected pay, and just put total on the first row or distribute
-        # We will distribute actual pay chronologically to cover expected pay
-        total_actual = w_transfers['amount_paise'].sum()
-        
-        for idx, shift in w_shifts.iterrows():
-            exp = shift['expected_pay']
-            allocated = min(total_actual, exp)
-            reconciled_df.at[idx, 'actual_pay'] = allocated
-            reconciled_df.at[idx, 'difference'] = exp - allocated
-            total_actual -= allocated
-            
-            if reconciled_df.at[idx, 'difference'] > 0:
-                reconciled_df.at[idx, 'needs_manual_review'] = True
-                reasons = reconciled_df.at[idx, 'review_reason']
-                reasons = reasons.split(", ") if reasons else []
-                reasons.append("UNDERPAID")
-                reconciled_df.at[idx, 'review_reason'] = ", ".join(reasons)
-                
-        # If there's left over actual pay, we could add a dummy row or add it to the last shift
-        if total_actual > 0 and len(w_shifts) > 0:
-            last_idx = w_shifts.index[-1]
-            reconciled_df.at[last_idx, 'actual_pay'] += total_actual
-            reconciled_df.at[last_idx, 'difference'] -= total_actual
-            reconciled_df.at[last_idx, 'needs_manual_review'] = True
-            reasons = reconciled_df.at[last_idx, 'review_reason'].split(", ")
-            reasons.append("OVERPAID")
-            reconciled_df.at[last_idx, 'review_reason'] = ", ".join(r for r in reasons if r)
-
-    # Save to CSV
+    reconciled = pd.DataFrame(rows)
     os.makedirs(output_dir, exist_ok=True)
-    output_path = os.path.join(output_dir, 'reconciled_output.csv')
-    reconciled_df.to_csv(output_path, index=False)
-    
-    return reconciled_df
+    reconciled.to_csv(os.path.join(output_dir, "reconciled_output.csv"), index=False)
+    return reconciled
+
 
 if __name__ == "__main__":
     run_pipeline("../data", "../data")

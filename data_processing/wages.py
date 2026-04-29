@@ -1,34 +1,35 @@
+from dataclasses import dataclass
+from typing import Optional
+
 import pandas as pd
-from cleaner import standardize_date
+
+from cleaner import money_to_paise
+
+
+@dataclass
+class WageResult:
+    rate_paise: Optional[int]
+    reason: Optional[str]
+
 
 class WageCalculator:
-    def __init__(self, wages_df):
-        self.wages_df = wages_df.copy()
-        self.wages_df['effective_from'] = pd.to_datetime(self.wages_df['effective_from']).dt.date
-        # Handle empty effective_to by replacing with a date far in the future
-        self.wages_df['effective_to'] = pd.to_datetime(self.wages_df['effective_to']).dt.date
-        self.wages_df['effective_to'] = self.wages_df['effective_to'].fillna(pd.to_datetime('2099-12-31').date())
+    def __init__(self, wage_df: pd.DataFrame):
+        self.wages = wage_df.copy()
+        self.wages["effective_from"] = pd.to_datetime(self.wages["effective_from"], errors="coerce").dt.date
+        self.wages["effective_to"] = pd.to_datetime(self.wages["effective_to"], errors="coerce").dt.date
+        self.wages["effective_to"] = self.wages["effective_to"].fillna(pd.to_datetime("2099-12-31").date())
+        self.wages["rate_paise"] = self.wages["hourly_rate_inr"].apply(money_to_paise)
 
-    def get_rate(self, role, state, seniority, shift_date):
-        """
-        Returns (rate_in_paise, error_string)
-        """
-        # Filter matching role, state, seniority
-        mask = (
-            (self.wages_df['role'] == role) &
-            (self.wages_df['state'] == state) &
-            (self.wages_df['seniority'] == seniority) &
-            (self.wages_df['effective_from'] <= shift_date) &
-            (self.wages_df['effective_to'] >= shift_date)
-        )
-        
-        matches = self.wages_df[mask]
-        
-        if len(matches) == 0:
-            return None, "NO_MATCHING_WAGE_RATE"
-        if len(matches) > 1:
-            return None, "AMBIGUOUS_WAGE_RATE"
-            
-        rate_inr = matches.iloc[0]['hourly_rate_inr']
-        # Convert INR to paise
-        return int(rate_inr * 100), None
+    def get_rate(self, role: str, state: str, seniority: str, shift_date) -> WageResult:
+        subset = self.wages[
+            (self.wages["role"] == role)
+            & (self.wages["state"] == state)
+            & (self.wages["seniority"] == seniority)
+            & (self.wages["effective_from"] <= shift_date)
+            & (self.wages["effective_to"] >= shift_date)
+        ]
+        if subset.empty:
+            return WageResult(None, "NO_MATCHING_WAGE_RATE")
+        if len(subset) > 1:
+            return WageResult(None, "AMBIGUOUS_WAGE_RATE")
+        return WageResult(int(subset.iloc[0]["rate_paise"]), None)

@@ -1,60 +1,50 @@
+from dataclasses import dataclass
+from typing import Optional
+
 import pandas as pd
-from thefuzz import process, fuzz
-from cleaner import clean_phone, clean_name
+from thefuzz import fuzz
+
+from cleaner import clean_name, clean_phone
+
+
+@dataclass
+class IdentityResult:
+    worker_id: Optional[str]
+    confidence: str
+    reason: str
+    score: int
+
 
 class IdentityResolver:
-    def __init__(self, workers_df):
-        self.workers_df = workers_df.copy()
-        self.workers_df['clean_phone'] = self.workers_df['phone'].apply(clean_phone)
-        self.workers_df['clean_name'] = self.workers_df['name'].apply(clean_name)
-        
-        # Create lookups
-        self.phone_to_id = self.workers_df.dropna(subset=['clean_phone']).set_index('clean_phone')['worker_id'].to_dict()
-        
-        # Some phones might map to multiple workers, but we'll assume workers.csv is deduplicated or use the first
-        # Let's handle MULTIPLE_POSSIBLE_WORKERS if same phone exists for different IDs
-        # Group by phone
-        self.phone_groups = self.workers_df.dropna(subset=['clean_phone']).groupby('clean_phone')['worker_id'].apply(list).to_dict()
-        
-        # Name lookup (exact)
-        self.name_groups = self.workers_df.dropna(subset=['clean_name']).groupby('clean_name')['worker_id'].apply(list).to_dict()
-        
-        # List of all clean names and their IDs for fuzzy matching
-        self.all_clean_names = self.workers_df.dropna(subset=['clean_name'])[['clean_name', 'worker_id']].to_dict('records')
-        self.name_choices = [x['clean_name'] for x in self.all_clean_names]
+    def __init__(self, workers_df: pd.DataFrame):
+        self.workers = workers_df.copy()
+        self.workers["clean_phone"] = self.workers["phone"].apply(clean_phone)
+        self.workers["clean_name"] = self.workers["name"].apply(clean_name)
 
-    def resolve(self, phone, name):
-        """
-        Returns (worker_id, resolution_reason)
-        """
+    def resolve(self, phone: object, name: object) -> IdentityResult:
         c_phone = clean_phone(phone)
         c_name = clean_name(name)
-        
-        if c_phone in self.phone_groups:
-            ids = self.phone_groups[c_phone]
-            if len(ids) == 1:
-                return ids[0], "EXACT_PHONE_MATCH"
-            else:
-                return None, "MULTIPLE_POSSIBLE_WORKERS_PHONE"
-                
-        if c_name in self.name_groups:
-            ids = self.name_groups[c_name]
-            if len(ids) == 1:
-                return ids[0], "EXACT_NAME_MATCH"
-            else:
-                return None, "MULTIPLE_POSSIBLE_WORKERS_NAME"
-                
+
+        if c_phone:
+            by_phone = self.workers[self.workers["clean_phone"] == c_phone]
+            if len(by_phone) == 1:
+                return IdentityResult(by_phone.iloc[0]["worker_id"], "high", "EXACT_PHONE_MATCH", 100)
+            if len(by_phone) > 1:
+                return IdentityResult(None, "low", "MULTIPLE_POSSIBLE_WORKERS", 40)
+
         if c_name:
-            # Fuzzy match
-            result = process.extractOne(c_name, self.name_choices, scorer=fuzz.token_sort_ratio)
-            if result:
-                match_name, score = result[0], result[1]
-                if score >= 85: # Threshold
-                    # Find id for this match_name
-                    ids = self.name_groups[match_name]
-                    if len(ids) == 1:
-                        return ids[0], f"FUZZY_NAME_MATCH_{score}"
-                    else:
-                        return None, "MULTIPLE_POSSIBLE_WORKERS_FUZZY"
-        
-        return None, "NO_MATCH_FOUND"
+            self.workers["name_score"] = self.workers["clean_name"].apply(
+                lambda n: fuzz.token_sort_ratio(c_name, n) if isinstance(n, str) else 0
+            )
+            top = self.workers.sort_values("name_score", ascending=False).head(2)
+            if top.empty or top.iloc[0]["name_score"] < 78:
+                return IdentityResult(None, "low", "NO_MATCH_FOUND", int(top.iloc[0]["name_score"]) if len(top) else 0)
+            if len(top) > 1 and abs(int(top.iloc[0]["name_score"]) - int(top.iloc[1]["name_score"])) < 5:
+                return IdentityResult(None, "low", "MULTIPLE_POSSIBLE_WORKERS", int(top.iloc[0]["name_score"]))
+
+            score = int(top.iloc[0]["name_score"])
+            conf = "high" if score >= 92 else "medium"
+            reason = "FUZZY_NAME_MATCH"
+            return IdentityResult(top.iloc[0]["worker_id"], conf, reason, score)
+
+        return IdentityResult(None, "low", "NO_MATCH_FOUND", 0)
