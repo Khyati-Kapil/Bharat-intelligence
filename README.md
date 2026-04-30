@@ -74,7 +74,7 @@ curl "http://localhost:3001/api/summary"
 curl "http://localhost:3001/api/metrics"
 ```
 
-## Data correctness validation (must run)
+## Data correctness validation 
 Run after generating `reconciled_output.csv`:
 
 ```bash
@@ -117,10 +117,3 @@ PY
 - `Risk Rate` = `(rows with non-empty review_reason) / (total reconciled rows) * 100`.
 - This avoids inflating risk to near-100% when `needs_manual_review` is broadly set by mismatch flags.
 
-## Deliverables checklist
-- Working code: Python + Node API + React UI
-- `FORENSICS.md`
-- `DECISIONS.md`
-- `ASSUMPTIONS.md`
-- `AI_USAGE.md`
-- 10-minute no-edit video walkthrough
