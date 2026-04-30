@@ -1,31 +1,28 @@
 # Bharat Intelligence - Forensic Payroll Reconciliation
 
-## 1) High-level architecture
-- `data_processing/`: Python forensic reconciliation engine (cleaning, identity resolution, wage application, reconciliation, forensics report).
-- `server/`: Express API serving reconciled rows and summary statistics.
-- `client/`: React dashboard for discrepancy review and filtering.
-- `data/`: Input CSVs + generated outputs (`reconciled_output.csv`, `forensics.json`).
+## What this project does
+This project reconstructs expected shift-level wages, reconciles them against bank transfers, and highlights discrepancies for operations triage.
 
-## 2) Data processing design
-- Cleaning:
-  - Phone normalization to canonical 10-digit format.
-  - Name normalization (lowercase, punctuation strip, accent normalization).
-  - Timestamp parsing with timezone awareness and inconsistency tagging.
-- Identity resolution:
-  - Exact phone match first.
-  - Fuzzy name scoring fallback with ambiguity detection.
-  - Outputs confidence level (`high|medium|low`) and reason tags.
-- Shift reconstruction:
-  - Per-log shift record from `work_date` and `hours`; missing/invalid fields flagged.
-- Wage application:
-  - Effective-date aware selection by `(role, state, seniority)`.
-  - Explicit `AMBIGUOUS_WAGE_RATE` for overlapping windows.
-  - Currency normalization to paise.
-- Payment reconciliation:
-  - Match transfers per resolved worker, mark `NO_MATCHING_PAYMENT` where needed.
-  - Compute `difference = expected_pay - actual_pay`.
+Input files:
+- `data/supervisor_logs.csv`
+- `data/bank_transfers.csv`
+- `data/wage_rates.csv`
+- `data/workers.csv`
 
-## 3) Output schema (implemented)
+Output files:
+- `data/reconciled_output.csv`
+- `data/forensics.json`
+
+## Architecture
+- `data_processing/`
+  - cleaning, identity resolution, wage lookup, reconciliation, forensics aggregation
+- `server/`
+  - API endpoints for reconciled rows, summary, and metrics
+- `client/`
+  - operations dashboard for discrepancy triage
+
+## Reconciled output schema
+Each row in `reconciled_output.csv` includes:
 - `worker_id`
 - `worker_name`
 - `shift_start`
@@ -33,70 +30,97 @@
 - `hours_worked`
 - `expected_pay` (paise)
 - `actual_pay` (paise)
-- `difference` (expected - actual)
-- `needs_manual_review`
-- `review_reason`
-- `confidence_level`
+- `difference` (`expected - actual`)
+- `needs_manual_review` (boolean)
+- `review_reason` (string)
+- `confidence_level` (`high|medium|low`)
+- `worker_review_summary` (aggregated worker-level cause counts for triage UI)
 
-## 4) Backend API
-- `GET /api/reconciled?filter=all|underpaid|overpaid|review_required`
-- `GET /api/summary` (reads `data/forensics.json`)
+## Setup
+From repo root:
 
-Summary fields:
-- `total_owed_paise`
-- `total_overpaid_paise`
-- `discrepancy_count`
-- `total_affected_workers`
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install pandas thefuzz python-Levenshtein
+```
 
-## 5) Frontend
-- Table view of reconciled rows.
-- Filters: all, underpaid, review required.
-- Discrepancy highlighting.
-- Dashboard cards for total owed and affected workers.
+## Run data pipeline
+```bash
+python3 data_processing/reconcile.py
+python3 data_processing/forensics.py
+```
 
-## 6) Forensics findings template
-Use this structure in incident reports:
-- Which workers are owed:
-  - Pull from `forensics.json -> workers_owed`.
-- Confidence bands:
-  - High: exact phone match + deterministic wage.
-  - Medium: fuzzy identity or payment allocation uncertainty.
-  - Low: unresolved/ambiguous identity or wage overlap.
-- Root causes (multi-cause allowed):
-  - `TIMEZONE_INCONSISTENCY`
-  - `AMBIGUOUS_WAGE_RATE`
-  - `MULTIPLE_POSSIBLE_WORKERS`
-  - `NO_MATCHING_WAGE_RATE`
-  - `NO_MATCHING_PAYMENT`
-  - `MISSING_SHIFT_DATA`
+## Run backend
+```bash
+cd server
+npm install
+node index.js
+```
 
-## 7) Run instructions
-### Python pipeline
-1. `python3 -m venv .venv && source .venv/bin/activate`
-2. `pip install pandas thefuzz python-Levenshtein`
-3. `python3 data_processing/reconcile.py`
-4. `python3 data_processing/forensics.py`
+## Run frontend
+```bash
+cd client
+npm install
+npm run dev
+```
 
-### API server
-1. `cd server`
-2. `npm install`
-3. `node index.js`
+## API quick checks
+```bash
+curl "http://localhost:3001/api/reconciled?filter=all"
+curl "http://localhost:3001/api/reconciled?filter=underpaid"
+curl "http://localhost:3001/api/reconciled?filter=review_required"
+curl "http://localhost:3001/api/summary"
+curl "http://localhost:3001/api/metrics"
+```
 
-### Frontend
-1. `cd client`
-2. `npm install`
-3. `npm run dev`
+## Data correctness validation (must run)
+Run after generating `reconciled_output.csv`:
 
-## 8) Prevention recommendations
-- Schema changes:
-  - Store immutable worker identity key in logs/transfers (not just names/phones).
-  - Add explicit timezone columns and standardized UTC ingestion.
-- Validation:
-  - Reject invalid phones and missing shift hours at ingest.
-  - Block overlapping wage windows for same `(role,state,seniority)`.
-- Pipeline:
-  - Add data-quality checks before payroll close.
-  - Maintain reconciliation snapshots with signed run metadata.
-- Monitoring:
-  - Alerts for unresolved identities, wage ambiguity, and high discrepancy rate.
+```bash
+source .venv/bin/activate
+python3 - <<'PY'
+import pandas as pd
+from pathlib import Path
+p = Path('data/reconciled_output.csv')
+df = pd.read_csv(p)
+for c in ['expected_pay','actual_pay','difference']:
+    df[c] = pd.to_numeric(df[c], errors='coerce').fillna(0)
 
+balance_ok = int(df['expected_pay'].sum() - df['actual_pay'].sum()) == int(df['difference'].sum())
+under_amt = int(df.loc[df['difference']>0,'difference'].sum())
+over_amt = int(abs(df.loc[df['difference']<0,'difference'].sum()))
+
+worker_net = {}
+for _, r in df.iterrows():
+    wid = str(r.get('worker_id','')).strip()
+    key = f"id:{wid}" if wid and wid.lower() not in {'nan','null','undefined'} else f"name:{str(r.get('worker_name','')).strip().lower()}"
+    worker_net[key] = worker_net.get(key, 0) + float(r['difference'])
+under_workers = sum(1 for v in worker_net.values() if v > 0)
+over_workers = sum(1 for v in worker_net.values() if v < 0)
+
+print('rows:', len(df))
+print('balance_ok:', balance_ok)
+print('total_owed_paise:', under_amt)
+print('total_overpaid_paise:', over_amt)
+print('underpaid_workers_net:', under_workers)
+print('overpaid_workers_net:', over_workers)
+PY
+```
+
+## Current known caveats (important)
+- Payment allocation is deterministic but simplified (worker-level, first-fit by time) and may not perfectly model batched transfer realities.
+- Some review reasons are code-based and should be interpreted using `FORENSICS.md`.
+- For high-stakes payout remediation, run manual review for ambiguous identity/rate/timezone rows.
+
+## UI metric definition
+- `Risk Rate` = `(rows with non-empty review_reason) / (total reconciled rows) * 100`.
+- This avoids inflating risk to near-100% when `needs_manual_review` is broadly set by mismatch flags.
+
+## Deliverables checklist
+- Working code: Python + Node API + React UI
+- `FORENSICS.md`
+- `DECISIONS.md`
+- `ASSUMPTIONS.md`
+- `AI_USAGE.md`
+- 10-minute no-edit video walkthrough

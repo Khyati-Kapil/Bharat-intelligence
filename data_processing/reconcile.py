@@ -1,4 +1,5 @@
 import os
+from collections import Counter
 from typing import Dict, List
 
 import pandas as pd
@@ -13,6 +14,13 @@ def _append_reason(reasons: List[str], reason: str):
         reasons.append(reason)
 
 
+def _worker_key(row):
+    wid = str(row.get('worker_id') or '').strip()
+    if wid and wid.lower() not in {'nan', 'null', 'undefined'}:
+        return f'id:{wid}'
+    return f"name:{str(row.get('worker_name') or '').strip().lower()}"
+
+
 def run_pipeline(data_dir: str, output_dir: str) -> pd.DataFrame:
     workers = pd.read_csv(os.path.join(data_dir, "workers.csv"))
     logs = pd.read_csv(os.path.join(data_dir, "supervisor_logs.csv"))
@@ -24,22 +32,18 @@ def run_pipeline(data_dir: str, output_dir: str) -> pd.DataFrame:
 
     transfer_rows = []
     for _, t in transfers.iterrows():
-        ts, has_tz = parse_timestamp(t.get("transfer_timestamp"))
+        ts, _ = parse_timestamp(t.get("transfer_timestamp"))
         idr = resolver.resolve(t.get("worker_phone"), t.get("worker_name"))
-        transfer_rows.append(
-            {
-                "utr": t["utr"],
-                "worker_id": idr.worker_id,
-                "amount_paise": int(t["amount_paise"]),
-                "transfer_ts": ts,
-                "transfer_date": ts.date() if pd.notna(ts) else None,
-                "has_tz": has_tz,
-                "used": False,
-            }
-        )
+        transfer_rows.append({
+            "utr": t["utr"],
+            "worker_id": idr.worker_id,
+            "amount_paise": int(t["amount_paise"]),
+            "transfer_ts": ts,
+            "used": False,
+        })
     tr = pd.DataFrame(transfer_rows)
 
-    rows: List[Dict] = []
+    shift_rows: List[Dict] = []
     for _, log in logs.iterrows():
         reasons: List[str] = []
         confidence = "high"
@@ -81,29 +85,43 @@ def run_pipeline(data_dir: str, output_dir: str) -> pd.DataFrame:
                 _append_reason(reasons, "NO_MATCHING_PAYMENT")
 
         diff = expected_pay - actual_pay
-        if diff != 0:
-            confidence = "medium" if confidence == "high" else confidence
+        if diff != 0 and confidence == 'high':
+            confidence = 'medium'
 
-        rows.append(
-            {
-                "worker_id": worker_id,
-                "worker_name": worker_name,
-                "shift_start": str(shift_date),
-                "shift_end": str(shift_date),
-                "hours_worked": hours,
-                "expected_pay": int(expected_pay),
-                "actual_pay": int(actual_pay),
-                "difference": int(diff),
-                "needs_manual_review": bool(reasons or diff != 0),
-                "review_reason": ",".join(reasons),
-                "confidence_level": confidence,
-            }
-        )
+        shift_rows.append({
+            "worker_id": worker_id,
+            "worker_name": worker_name,
+            "shift_start": str(shift_date),
+            "shift_end": str(shift_date),
+            "hours_worked": hours,
+            "expected_pay": int(expected_pay),
+            "actual_pay": int(actual_pay),
+            "difference": int(diff),
+            "needs_manual_review": bool(reasons or diff != 0),
+            "review_reason": ",".join(reasons),
+            "confidence_level": confidence,
+            "_reason_codes": reasons,
+        })
 
-    reconciled = pd.DataFrame(rows)
+    df = pd.DataFrame(shift_rows)
+
+    # Worker-level aggregated review reason counts (reference-style) for ops triage.
+    # IMPORTANT: do not overwrite per-shift `review_reason` which must remain row-specific.
+    agg_reason = {}
+    for key, g in df.groupby(df.apply(_worker_key, axis=1)):
+        c = Counter()
+        for raw in g["review_reason"].fillna(""):
+            for r in [x.strip() for x in str(raw).split(',') if x.strip()]:
+                c[r] += 1
+        parts = [f"{v} {k.lower().replace('_', ' ')}" for k, v in c.items()]
+        agg_reason[key] = " | ".join(parts)
+
+    df["worker_review_summary"] = df.apply(lambda r: agg_reason.get(_worker_key(r), ""), axis=1)
+    df.drop(columns=["_reason_codes"], inplace=True)
+
     os.makedirs(output_dir, exist_ok=True)
-    reconciled.to_csv(os.path.join(output_dir, "reconciled_output.csv"), index=False)
-    return reconciled
+    df.to_csv(os.path.join(output_dir, "reconciled_output.csv"), index=False)
+    return df
 
 
 if __name__ == "__main__":
