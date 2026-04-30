@@ -100,5 +100,3 @@ Use this structure in incident reports:
 - Monitoring:
   - Alerts for unresolved identities, wage ambiguity, and high discrepancy rate.
 
-## Note
-Local execution in this environment is currently blocked until Python dependencies are installed (`pandas` missing).
