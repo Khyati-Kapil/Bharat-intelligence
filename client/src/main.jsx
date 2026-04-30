@@ -4,7 +4,7 @@ import './styles.css';
 
 const API = 'http://localhost:3001/api';
 const NAV = ['Reconciliation Dashboard', 'Discrepancies', 'Workers', 'Payments', 'Wage Rates', 'Reports'];
-const ALL_COLUMNS = ['worker_name', 'shift_start', 'hours_worked', 'expected_pay', 'actual_pay', 'difference', 'confidence_level', 'review_reason'];
+const ALL_COLUMNS = ['worker_name', 'shift_start', 'hours_worked', 'expected_pay', 'actual_pay', 'difference', 'confidence_level', 'worker_review_summary'];
 
 const formatPaise = (v) => `₹${(Number(v || 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const formatInr = (v) => `₹${Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -27,14 +27,25 @@ const humanizeReason = (reason) => {
   return parts.map((p) => labels[p] || p.replaceAll('_', ' ')).join('; ');
 };
 const statusReason = (r) => {
-  const workerSummary = String(r.worker_review_summary || '').trim();
-  if (workerSummary) return workerSummary;
-  const rowReason = String(r.review_reason || '').trim();
-  if (rowReason) return rowReason;
+  const reasonCodes = String(r.review_reason || '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
   const diff = Number(r.difference || 0);
-  if (diff > 0) return 'underpaid amount mismatch';
-  if (diff < 0) return 'overpaid amount mismatch';
-  return 'no issue detected';
+
+  // Cause priority: explicit root-cause codes first
+  if (reasonCodes.includes('NO_MATCHING_PAYMENT')) return 'Missing payment for this shift';
+  if (reasonCodes.includes('AMBIGUOUS_WAGE_RATE')) return 'Ambiguous wage rate window';
+  if (reasonCodes.includes('NO_MATCHING_WAGE_RATE')) return 'No wage rate found for shift date';
+  if (reasonCodes.includes('MULTIPLE_POSSIBLE_WORKERS')) return 'Identity ambiguity (multiple worker matches)';
+  if (reasonCodes.includes('NO_MATCH_FOUND')) return 'Identity not resolved';
+  if (reasonCodes.includes('TIMEZONE_INCONSISTENCY')) return 'Timezone inconsistency in source logs';
+  if (reasonCodes.includes('MISSING_SHIFT_DATA')) return 'Missing shift data';
+
+  // Fallbacks from financial outcome
+  if (diff > 0) return 'Underpayment detected (amount mismatch)';
+  if (diff < 0) return 'Overpayment detected (amount mismatch)';
+  return 'No issue detected';
 };
 const workerKey = (r) => {
   const wid = String(r.worker_id ?? '').trim();
@@ -120,7 +131,7 @@ function App() {
     const totalPaid = allRows.reduce((s, r) => s + Number(r.actual_pay || 0), 0);
     const underpaid = allRows.filter((r) => r.difference > 0).reduce((s, r) => s + Number(r.difference || 0), 0);
     const overpaid = Math.abs(allRows.filter((r) => r.difference < 0).reduce((s, r) => s + Number(r.difference || 0), 0));
-    const needsReview = allRows.filter((r) => isReviewRequired(r)).length;
+    const needsReview = allRows.filter((r) => String(r.review_reason || '').trim() !== '').length;
     // Worker-level NET discrepancy counts (matches forensic interpretation and bash validation)
     const workerNet = new Map();
     for (const r of allRows) {
@@ -154,7 +165,7 @@ function App() {
     a.href = url; a.download = 'reconciliation_export.csv'; a.click(); URL.revokeObjectURL(url);
   };
 
-  const toggleColumns = () => setVisibleColumns((v) => v.length === ALL_COLUMNS.length ? ['worker_name', 'expected_pay', 'actual_pay', 'difference', 'review_reason'] : ALL_COLUMNS);
+  const toggleColumns = () => setVisibleColumns((v) => v.length === ALL_COLUMNS.length ? ['worker_name', 'expected_pay', 'actual_pay', 'difference', 'worker_review_summary'] : ALL_COLUMNS);
 
   const tabContent = {
     Discrepancies: <section className="panel glass"><h2>Discrepancies</h2><p>{rows.filter((r) => Number(r.difference) !== 0).length} discrepant rows identified.</p></section>,
@@ -179,8 +190,7 @@ function App() {
           <MetricCard title="Underpayment" value={formatPaise(kpis.underpaid)} hint="Amount still owed" tone="danger" />
           <MetricCard title="Overpayment" value={formatPaise(kpis.overpaid)} hint="Potential recovery risk" tone="warn" />
           <MetricCard title="Needs Review" value={kpis.needsReview.toLocaleString('en-IN')} hint="Rows with ambiguity flags" tone="info" />
-          <MetricCard title="Underpaid Workers" value={(metrics?.underpaidWorkersCount ?? kpis.underpaidWorkersCount).toLocaleString('en-IN')} hint="Workers with positive diff" tone="danger" />
-          <MetricCard title="Overpaid Workers" value={(metrics?.overpaidWorkersCount ?? kpis.overpaidWorkersCount).toLocaleString('en-IN')} hint="Workers with negative diff" tone="warn" />
+         
         </section>
 
         {section === 'Reconciliation Dashboard' ? <>
@@ -198,7 +208,7 @@ function App() {
                   <th>Status</th>
                   {visibleColumns.includes('confidence_level') && <th>Confidence</th>}
                   <th>Action</th>
-                  {visibleColumns.includes('review_reason') && <th>Review Reason</th>}
+                  {visibleColumns.includes('worker_review_summary') && <th>Reason</th>}
                 </tr></thead>
                 <tbody>{filteredRows.slice(0, 100).flatMap((r, i) => {
                   const isOpen = selected === r;
@@ -216,7 +226,7 @@ function App() {
                   );
                   if (visibleColumns.includes('confidence_level')) cells.push(<td key="c"><span className={confidenceClass(r.confidence_level)}>{r.confidence_level || 'low'}</span></td>);
                   cells.push(<td key="act"><button className="secondary" onClick={(e) => { e.stopPropagation(); setSelected(isOpen ? null : r); }}>{isOpen ? 'Hide Details' : 'View Details'}</button></td>);
-                  if (visibleColumns.includes('review_reason')) cells.push(<td key="rr">{String(r.review_reason || '-')}</td>);
+                  if (visibleColumns.includes('worker_review_summary')) cells.push(<td key="wrs">{String(r.worker_review_summary || '-')}</td>);
 
                   const colSpan = cells.length;
                   let detailRow = null;
@@ -240,7 +250,7 @@ function App() {
                             <div><b>Actual Paid</b><p>{formatPaise(r.actual_pay)}</p></div>
                             <div><b>Difference</b><p>{formatPaise(r.difference)}</p></div>
                             <div><b>Review Required</b><p>{isReviewRequired(r) ? 'Yes' : 'No'}</p></div>
-                            <div><b>Review Reason</b><p>{String(r.review_reason || '-')}</p></div>
+                            <div><b>Reason</b><p>{String(r.worker_review_summary || '-')}</p></div>
                           </div>
                         </td>
                       </tr>
